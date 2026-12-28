@@ -127,6 +127,7 @@ const C = ({ children }: { children: ReactNode }) => (
 // --- Patch trail: newest first. Descriptions of pre-#15 PRs are
 // reconstructed from the repo; the recent ones are precise. ---
 const PATCHES: { pr: number; name: string; body: ReactNode }[] = [
+  { pr: 49, name: "EpiDev Quick reference (manual-only steps)", body: "A new Quick reference section in EpiDev, right under Roadmap, for things only you can do from a real terminal — written out command by command so you never have to scroll back through a chat to find them. First entry: SSH into the VPS from Windows PowerShell (Tailscale check → ssh epic / full-IP fallback → tmux ls / attach / new → resume Claude with claude --continue → /remote-control → detach with Ctrl+B, D). Every command line has its own ⧉ copy button. Built to grow: each runbook is one entry in a RUNBOOKS array in components/DevPanel.tsx, so adding the next manual action (e.g. swapping the Telegram bot token) is a single addition. No secrets go in it — the repo is public, so tokens and passwords are only ever named, never written." },
   { pr: 48, name: "EpiDev Roadmap section (resume-from-absence view)", body: "A new Roadmap section at the top of EpiDev, so you can plug back into the workflow after time away without digging. Four parts: 'You are here' (what's merged, what's in flight), 'Up next' (my suggested build order with rough effort), 'Considering' (the full menu grouped by module), and 'Needs your call' (decisions blocking things). Every item cross-links the related patch #s, so 'what we've done' and 'what we're considering' sit side by side. And every buildable item has a copy-prompt button — a 'P' in its own fixed right-hand column, so the tap target is always in the same place: tap it, paste into a chat with Claude, and it kicks off that item with the right context — read → tap → paste → go. The prompts are generated from each item's own fields (title, goal, related #s) plus shared boilerplate, so they stay in sync as the roadmap changes. It's the curated near-term view; the exhaustive dated archive stays in BACKLOG.md, the phase discipline in ROADMAP.md. Keep it short — prune shipped/dead items." },
   { pr: 47, name: "Per-list reminder toggle (mute noisy lists)", body: "Each named list in EpiList now has a small bell toggle in its rail controls (always visible on mobile, on hover on desktop): accent-coloured when on (red prod / blue UAT / grey when UAT matches prod), dim grey with a strikethrough when muted. Mute a list and its open items drop out of the Telegram digest — so a chatty list stops clogging the channel. Backed by a lists.reminders_enabled column (default on, so nothing changes until you mute something); the digest script skips muted lists. Unfiled items (the Dump) have no list row to mute, so they always remind — tell me if you want that toggleable too." },
   { pr: 46, name: "Bottom nav sits flush (dropped viewport-fit=cover)", body: "The black strip under the bottom nav came from fighting iOS over the edge-to-edge (viewport-fit=cover) model — the nav kept floating above the home indicator across several attempts. Fix: do what the reference app does and DON'T use cover. iOS then lays the web view inside the safe area (below the status bar, above the home indicator), so the normal in-flow bottom nav lands flush above the gesture line on its own, with no safe-area math and no edge clipping. Status bar switched from black-translucent to an opaque black bar that sits above the web view. Because iOS caches viewport-fit at Add-to-Home-Screen, this needs ONE reinstall (remove the app from the home screen, re-add it) to take effect. The nav keeps a small fixed clearance below its labels (max(env(safe-area-inset-bottom), 1.5rem)) so the home-indicator gesture line doesn't sit over them — Grab-style." },
@@ -327,6 +328,53 @@ const CONSIDERING: { area: string; items: { title: string; effort: Effort; prs?:
   },
 ];
 
+// --- Quick reference: manual-only actions (things only Lucas can do, from a
+// real terminal). One entry per runbook; each step is either a command (shown
+// monospace with its own copy button) or a plain instruction. Add a runbook by
+// appending to this array — nothing else to touch. No secrets here: the repo
+// is public, so tokens/passwords are only ever named, never written. ---
+type Step = { cmd?: string; text?: ReactNode; note?: ReactNode };
+const RUNBOOKS: { id: string; title: string; when: ReactNode; steps: Step[] }[] = [
+  {
+    id: "ref-ssh",
+    title: "SSH into the VPS from Windows PowerShell",
+    when: "Anything the phone can't do: reattach the tmux Claude session, edit ~/*.env, read service logs, restart services.",
+    steps: [
+      { text: "Check Tailscale is connected on the PC (tray icon → Connected). The VPS is only reachable over the tailnet." },
+      { text: "Open PowerShell (Win → type “powershell” → Enter). No admin needed." },
+      { cmd: "ssh epic", note: <>Alias in the PC's <C>~/.ssh/config</C> (key <C>lucas-laptop</C>). No alias on this machine? Use the full form below.</> },
+      { cmd: "ssh claude@100.65.233.34", note: "Fallback — same thing, no alias. Key auth only; no password prompt is expected." },
+      { cmd: "tmux ls", note: "Lists running tmux sessions. If one is there, attach to it; if “no server running”, start a new one." },
+      { cmd: "tmux attach", note: <>Reattach to the most recent session (or <C>tmux attach -t &lt;name&gt;</C> for a specific one). You're now back inside whatever was running — e.g. the Claude session.</> },
+      { cmd: "tmux new -s main", note: "Only if nothing was running: starts a fresh session named main." },
+      { cmd: "cd ~/work/EpiCentre && claude --continue", note: "Inside tmux, if Claude isn't running: starts Claude and resumes the most recent conversation here (drop --continue for a fresh one)." },
+      { cmd: "/remote-control", note: "Typed inside Claude: hands the session to the phone (Claude app → Code). Re-run it if the phone loses the link." },
+      { text: <>Detach and leave it running: <C>Ctrl+B</C>, then <C>D</C>. Then closing PowerShell is safe — the session lives on in tmux.</> },
+      { cmd: "exit", note: "Ends the SSH connection (outside tmux). Don't type exit inside tmux — that closes the session." },
+    ],
+  },
+];
+
+// A small copy button for one command line. Same clipboard path as the P
+// buttons; shows ✓ briefly.
+function CopyCmdButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      onClick={async () => {
+        if (await copyText(text)) {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1400);
+        }
+      }}
+      aria-label={`Copy command: ${text}`}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-accent-dim font-mono text-xs text-accent-bright hover:bg-accent-dim"
+    >
+      {copied ? "✓" : "⧉"}
+    </button>
+  );
+}
+
 const DECISIONS: string[] = [
   "Dev wishlist: is EpiList a capture-inbox (survivors → BACKLOG.md) or the source of truth? And is agent-autonomy worth building, or is paste-forever fine?",
   "Dump reminders — make toggleable, or leave always-on?",
@@ -352,8 +400,9 @@ export default function DevPanel() {
         EpiDev
       </h1>
       <p className="mb-4 text-sm text-foreground/60">
-        How the app works and how it was built. Four living sections — the
-        roadmap is where we are and what's next; the guide and infrastructure
+        How the app works and how it was built. Five living sections — the
+        roadmap is where we are and what's next; the quick reference is your
+        manual-only steps; the guide and infrastructure
         describe the current app; the patch trail is the history they all link
         to. Updated as development continues.
       </p>
@@ -361,7 +410,7 @@ export default function DevPanel() {
       {/* ============ 0. ROADMAP ============ */}
       <Section title="Roadmap" subtitle="where we are, what's next — start here" open>
         <P>
-          <strong>You are here:</strong> merged through <PatchLink pr={47} />,
+          <strong>You are here:</strong> merged through <PatchLink pr={48} />,
           nothing in flight — the next move is picking what to build. “Done” is
           the <strong>Patch notes</strong> section below (every item here links
           its related #PRs); the full dated archive is <C>BACKLOG.md</C> in the
@@ -452,6 +501,46 @@ export default function DevPanel() {
           </P>
           <PatchLinks prs={[25]} />
         </Item>
+      </Section>
+
+      {/* ============ 0b. QUICK REFERENCE ============ */}
+      <Section title="Quick reference" subtitle="manual-only steps, command by command">
+        <P>
+          Things only you can do from a real terminal, written out line by line
+          so you never have to dig through a chat for them. Tap ⧉ to copy a
+          command.
+        </P>
+        {RUNBOOKS.map((r) => (
+          <Item key={r.id} id={r.id} title={r.title}>
+            <P>
+              <span className="text-foreground/50">When: </span>
+              {r.when}
+            </P>
+            <ol className="space-y-2">
+              {r.steps.map((s, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <span className="w-5 shrink-0 pt-1.5 text-right font-mono text-xs text-foreground/40">
+                    {i + 1}.
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    {s.cmd && (
+                      <code className="block overflow-x-auto whitespace-pre rounded bg-accent-dim/40 px-2 py-1.5 font-mono text-[0.85em] text-accent-bright">
+                        {s.cmd}
+                      </code>
+                    )}
+                    {s.text && <div className="pt-1 leading-relaxed">{s.text}</div>}
+                    {s.note && (
+                      <div className="mt-1 text-xs leading-relaxed text-foreground/50">
+                        {s.note}
+                      </div>
+                    )}
+                  </div>
+                  {s.cmd ? <CopyCmdButton text={s.cmd} /> : <span className="w-8 shrink-0" />}
+                </li>
+              ))}
+            </ol>
+          </Item>
+        ))}
       </Section>
 
       {/* ============ 1. FRONTEND GUIDE ============ */}
