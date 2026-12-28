@@ -17,7 +17,7 @@ a task list can't represent.
 - **In flight:** `feature/quick-reference` (#49) — EpiDev **Quick reference**
   section (manual-only steps, command by command, ⧉ copy per line). First
   runbook: SSH from Windows PowerShell → tmux → `claude --continue` →
-  `/remote-control`. Add future manual actions as entries in `RUNBOOKS`
+  `/remote-control`; plus one-time new-PC key setup via hPanel browser terminal. Add future manual actions as entries in `RUNBOOKS`
   (same file). Never put secrets in it (repo is public).
 - **Pending manual action (Lucas):** Telegram account was reset → old bot is
   orphaned. Create a new bot in @BotFather, `/start` it, get chat id from
